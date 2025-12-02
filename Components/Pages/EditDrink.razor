@@ -1,0 +1,136 @@
+﻿@page "/drinks/new"
+@page "/drinks/edit/{Id:int}"
+@rendermode InteractiveServer
+
+@using Cocktail.Models
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<h3>@(IsNew ? "Add Drink" : "Edit Drink")</h3>
+
+<div class="card p-3">
+
+    <div class="mb-3">
+        <label class="form-label">Name</label>
+        <input class="form-control" @bind="Drink.Name" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" @bind="Drink.Description"></textarea>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Recipe</label>
+        <textarea class="form-control" @bind="Drink.Recipe"></textarea>
+    </div>
+
+    <h5>Ingredients</h5>
+
+    <div class="row mb-2">
+        <div class="col-md-4">
+            <select class="form-control" @bind="_selectedIngredientId">
+                <option value="">-- Pick Ingredient --</option>
+                @foreach (var ing in _allIngredients)
+                {
+                    <option value="@ing.IngredientId">@ing.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <input class="form-control" placeholder="Quantity" @bind="_quantity" />
+        </div>
+
+        <div class="col-md-3">
+            <input class="form-control" @bind="_unit" placeholder="Unit (oz, ml...)" />
+        </div>
+
+        <div class="col-md-2">
+            <button class="btn btn-success w-100" @onclick="AddIngredient">Add</button>
+        </div>
+    </div>
+
+    <!-- Existing Drink Ingredients -->
+    <ul class="list-group mb-3">
+        @foreach (var di in Drink.DrinkIngredients)
+        {
+            <li class="list-group-item d-flex justify-content-between">
+                @($"{di.Quantity} {di.Unit} {di.Ingredient?.Name}")
+
+                <button class="btn btn-sm btn-danger" @onclick="() => RemoveIngredient(di)">
+                    Remove
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="d-grid gap-2 mt-3">
+        <button class="btn btn-primary" @onclick="Save">Save</button>
+    <button class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+    </div>
+
+
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private Drink Drink = new();
+    private List<Ingredient> _allIngredients = new();
+
+    private string? _selectedIngredientId;
+    private string? _quantity;
+    private string _unit = "oz";
+
+    private bool IsNew => !Id.HasValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allIngredients = await Http.GetFromJsonAsync<List<Ingredient>>("api/ingredients") ?? new();
+
+        if (!IsNew)
+        {
+            Drink = await Http.GetFromJsonAsync<Drink>($"api/drinks/{Id}") ?? new();
+        }
+    }
+
+    void AddIngredient()
+    {
+        if (int.TryParse(_selectedIngredientId, out int id))
+        {
+            Drink.DrinkIngredients.Add(new DrinkIngredient
+            {
+                IngredientId = id,
+                Quantity = _quantity ?? "1",
+                Unit = _unit,
+                Ingredient = _allIngredients.First(i => i.IngredientId == id)
+            });
+        }
+
+        _selectedIngredientId = null;
+        _quantity = null;
+        _unit = "oz";
+    }
+
+    void RemoveIngredient(DrinkIngredient di)
+    {
+        Drink.DrinkIngredients.Remove(di);
+    }
+
+    async Task Save()
+    {
+        if (IsNew)
+        {
+            await Http.PostAsJsonAsync("api/drinks", Drink);
+        }
+        else
+        {
+            await Http.PutAsJsonAsync($"api/drinks/{Id}", Drink);
+        }
+
+        Nav.NavigateTo("/drinks");
+    }
+
+    void Cancel() => Nav.NavigateTo("/drinks");
+}

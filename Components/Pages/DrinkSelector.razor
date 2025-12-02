@@ -1,0 +1,219 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+@using Cocktail.Models
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<h2 class="mb-4">Drink Finder</h2>
+
+<div class="row">
+
+    <!--Left Ingredient List-->
+    <div class="col-md-5">
+        <h5>Selectable Ingredients</h5>
+
+        <input class="form-control mb-2"
+               placeholder="Search..."
+               @bind="_search" />
+
+        <select multiple class="form-control"
+                style="height: 300px;"
+                @onchange="OnLeftSelectChanged">
+
+            @foreach (var ingredient in _filteredIngredients)
+            {
+                <option value="@ingredient.IngredientId">
+                    @ingredient.Name
+                </option>
+            }
+        </select>
+    </div>
+
+
+    <!--Center Button-->
+    <div class="col-md-2 d-flex flex-column align-items-center justify-content-center">
+
+        <button class="btn btn-primary mb-2"
+                @onclick="AddToBar">
+            Add →
+        </button>
+
+        <button class="btn btn-secondary"
+                @onclick="RemoveFromBar">
+            ← Remove
+        </button>
+
+    </div>
+
+
+    <!-- Right Ingredients on Hand List-->
+    <div class="col-md-5">
+        <h5>Ingredients on Hand</h5>
+
+        <select multiple class="form-control"
+                style="height: 300px;"
+                @onchange="OnRightSelectChanged">
+
+            @foreach (var ingredient in _myBar)
+            {
+                <option value="@ingredient.IngredientId">
+                    @ingredient.Name
+                </option>
+            }
+        </select>
+    </div>
+
+</div>
+
+
+
+<!-- Drink Results-->
+@if (_drinks is not null)
+{
+    <hr />
+    <h4>Matching Drinks</h4>
+
+    @if (_drinks.Count == 0)
+    {
+        <p>No drinks match your ingredients.</p>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var drink in _drinks)
+            {
+                <li class="list-group-item">
+                    <strong>@drink.Name</strong>
+                    <br />
+                    @drink.Description
+
+                    <ul>
+                        @foreach (var di in drink.DrinkIngredients)
+                        {
+                            <li>@($"{di.Quantity} {di.Unit} {di.Ingredient?.Name}")</li>
+                        }
+                    </ul>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+
+    // Data
+    private List<Ingredient> _ingredients = new();
+    private List<Ingredient> _myBar = new();
+    private List<Drink>? _drinks;
+    private List<Drink> _allDrinks = new();
+
+
+    // UI selections
+    private List<int> _selectedLeftIds = new();
+    private List<int> _selectedRightIds = new();
+
+    private string? _search;
+
+    private List<Ingredient> _filteredIngredients =>
+        string.IsNullOrWhiteSpace(_search)
+            ? _ingredients
+            : _ingredients
+                .Where(i => i.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ingredients = await Http.GetFromJsonAsync<List<Ingredient>>("api/ingredients")
+                      ?? new();
+        _allDrinks = await Http.GetFromJsonAsync<List<Drink>>("api/drinks")
+                        ?? new();
+    }
+
+    // Multiselect Handlers
+    void OnLeftSelectChanged(ChangeEventArgs e)
+    {
+        _selectedLeftIds = ExtractSelectedValues(e);
+    }
+
+    void OnRightSelectChanged(ChangeEventArgs e)
+    {
+        _selectedRightIds = ExtractSelectedValues(e);
+    }
+
+    List<int> ExtractSelectedValues(ChangeEventArgs e)
+    {
+        var list = new List<int>();
+
+        if (e.Value is IEnumerable<string> many)
+        {
+            foreach (var val in many)
+                if (int.TryParse(val, out int id)) list.Add(id);
+        }
+        else if (e.Value is string single)
+        {
+            if (int.TryParse(single, out int id)) list.Add(id);
+        }
+
+        return list;
+    }
+
+
+    // Button Logic
+
+    void AddToBar()
+    {
+        foreach (var id in _selectedLeftIds)
+        {
+            var ing = _ingredients.FirstOrDefault(i => i.IngredientId == id);
+            if (ing is not null)
+            {
+                // Only add if not already in My Bar
+                if (!_myBar.Any(x => x.IngredientId == id))
+                    _myBar.Add(ing);
+
+                // Remove from Available Ingredients
+                _ingredients.RemoveAll(i => i.IngredientId == id);
+            }
+        }
+
+
+        _selectedLeftIds.Clear();
+        FilterDrinks();
+    }
+
+    void RemoveFromBar()
+    {
+        foreach (var id in _selectedRightIds)
+        {
+            var ing = _myBar.FirstOrDefault(i => i.IngredientId == id);
+            if (ing is not null)
+            {
+
+                if (!_ingredients.Any(x => x.IngredientId == id))
+                    _ingredients.Add(ing);
+
+
+                _myBar.RemoveAll(i => i.IngredientId == id);
+            }
+        }
+
+
+        _selectedRightIds.Clear();
+        FilterDrinks();
+    }
+
+    private void FilterDrinks()
+{
+    var barIds = _myBar.Select(i => i.IngredientId).ToHashSet();
+
+    _drinks = _allDrinks
+        .Where(d => d.DrinkIngredients != null &&
+                    d.DrinkIngredients.All(di => barIds.Contains(di.IngredientId)))
+        .ToList();
+}
+
+}
+
+
+

@@ -1,0 +1,53 @@
+﻿@page "/ingredients/new"
+@page "/ingredients/edit/{Id:int}"
+@rendermode InteractiveServer
+
+@using Cocktail.Models
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<h3>@(IsNew ? "Add Ingredient" : "Edit Ingredient")</h3>
+
+<div class="card p-3" style="max-width: 400px;">
+
+    <div class="mb-3">
+        <label class="form-label">Name</label>
+        <input class="form-control" @bind="Ingredient.Name" />
+    </div>
+    <div class="d-grid gap-2 mt-3">
+        <button class="btn btn-success" @onclick="Save">Save</button>
+        <button class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private Ingredient Ingredient = new();
+    private bool IsNew => !Id.HasValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!IsNew)
+        {
+            Ingredient = await Http.GetFromJsonAsync<Ingredient>($"api/ingredients/{Id}") ?? new();
+        }
+    }
+
+    async Task Save()
+    {
+        if (IsNew)
+        {
+            await Http.PostAsJsonAsync("api/ingredients", Ingredient);
+        }
+        else
+        {
+            await Http.PutAsJsonAsync($"api/ingredients/{Id}", Ingredient);
+        }
+
+        Nav.NavigateTo("/ingredients");
+    }
+
+    void Cancel() => Nav.NavigateTo("/ingredients");
+}
+

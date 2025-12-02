@@ -1,0 +1,61 @@
+﻿@page "/ingredients"
+@rendermode InteractiveServer
+@using Cocktail.Models
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<h3>Ingredients</h3>
+
+<button class="btn btn-primary mb-3" @onclick="NewIngredient">+ Add Ingredient</button>
+
+@if (_ingredients == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ing in _ingredients)
+            {
+                <tr>
+                    <td>@ing.Name</td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-warning me-2" @onclick="() => Edit(ing.IngredientId)">Edit</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => Delete(ing.IngredientId)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Ingredient>? _ingredients;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ingredients = await Http.GetFromJsonAsync<List<Ingredient>>("api/ingredients");
+    }
+
+    void NewIngredient() => Nav.NavigateTo("/ingredients/new");
+
+    void Edit(int id) => Nav.NavigateTo($"/ingredients/edit/{id}");
+
+    async Task Delete(int id)
+    {
+        var response = await Http.DeleteAsync($"api/ingredients/{id}");
+        if (response.IsSuccessStatusCode)
+        {
+            _ingredients = _ingredients!.Where(i => i.IngredientId != id).ToList();
+            StateHasChanged();
+        }
+    }
+}

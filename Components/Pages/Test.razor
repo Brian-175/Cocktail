@@ -1,0 +1,18 @@
+﻿@page "/test"
+@using MudBlazor
+@rendermode InteractiveServer
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ClickMe">
+    Click Me
+</MudButton>
+
+<p>@message</p>
+
+@code {
+    string message = "waiting...";
+
+    void ClickMe()
+    {
+        message = "MudBlazor is working!";
+    }
+}
